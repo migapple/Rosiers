@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<title>Rosiers du Monde</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&display=swap"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  --bg:#06060a;
+  --bg2:#0e0a10;
+  --bg3:#17121c;
+  --gold:#c9a84c;
+  --gold2:#e8c97a;
+  --cream:#f0e6d0;
+  --text:#c8cdd8;
+  --muted:#7a8090;
+  --border:#1e1828;
+  --accent:#1a1028;
+  --rose:#c96080;
+  --rose2:#e8809a;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);font-family:'Cormorant Garamond',Georgia,serif;color:var(--text)}
+#app{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+
+.header{padding-top:calc(14px + env(safe-area-inset-top));background:var(--bg);flex-shrink:0;border-bottom:1px solid var(--border)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:0 16px 10px}
+.app-title{font-family:'IM Fell English',serif;font-size:21px;color:var(--gold2);letter-spacing:.04em}
+.lang-btn{background:none;border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:16px;cursor:pointer;color:var(--text)}
+
+.tabs{display:flex;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;padding:8px 12px;font-family:'Cormorant Garamond',serif;font-size:13px;color:var(--muted);background:none;border:none;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.03em}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+
+.main{flex:1;overflow-y:auto;padding-bottom:calc(12px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.hidden{display:none!important}
+
+.search-bar{padding:10px 16px 6px;background:var(--bg)}
+.search-wrap{position:relative}
+.search-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 34px 8px 12px;color:var(--cream);font-family:inherit;font-size:15px;outline:none}
+.search-input::placeholder{color:var(--muted)}
+.search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.15);border:none;border-radius:50%;width:20px;height:20px;display:none;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:13px;line-height:1}
+.chips{display:flex;gap:8px;padding:6px 16px 10px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit;transition:all .2s;letter-spacing:.03em}
+.chip.active{background:var(--accent);border-color:var(--gold);color:var(--gold)}
+
+.cards{padding:0 12px}
+.card{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;cursor:pointer;transition:border-color .2s}
+.card:active{border-color:var(--rose)}
+.rose-img-wrap{width:58px;height:58px;border-radius:8px;overflow:hidden;flex-shrink:0;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:28px}
+.rose-img-wrap img{width:100%;height:100%;object-fit:cover}
+.rose-img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.rose-img.loading{opacity:0}
+.card-info{flex:1;min-width:0}
+.card-name{font-family:'IM Fell English',serif;font-size:16px;color:var(--cream);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-origin{font-size:12px;color:var(--muted);margin-bottom:4px;letter-spacing:.03em}
+.parfum-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:4px}
+.parfum-fill{height:100%;background:linear-gradient(90deg,#1a0a20,#6a2a60,#c9a84c);border-radius:2px}
+.card-badge{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* DETAIL */
+#detailView{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:9999;display:none;flex-direction:column;overflow:hidden}
+.detail-header{padding-top:calc(14px + env(safe-area-inset-top));background:var(--bg);flex-shrink:0;border-bottom:1px solid var(--border)}
+.detail-header-inner{display:flex;align-items:center;gap:10px;padding:0 16px 10px}
+.back-btn{background:none;border:none;color:var(--gold);font-size:20px;cursor:pointer;padding:4px 8px 4px 0}
+.detail-title{font-family:'IM Fell English',serif;color:var(--gold);font-size:19px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.detail-img-container{width:100%;height:210px;overflow:hidden;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:80px}
+.detail-img-container img{width:100%;height:100%;object-fit:cover}
+.detail-content{padding:16px}
+.detail-meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.meta-tag{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.meta-tag span{color:var(--gold)}
+.detail-section{margin-bottom:16px}
+.detail-section h3{font-family:'IM Fell English',serif;color:var(--gold2);font-size:15px;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.detail-section p{font-size:14px;line-height:1.7;color:var(--text)}
+.profil-box{background:var(--bg3);border-radius:8px;padding:12px;margin-bottom:16px}
+.profil-row{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.profil-label{font-size:12px;color:var(--muted);width:90px;flex-shrink:0}
+.profil-bar{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.profil-fill{height:100%;border-radius:3px}
+.fill-parfum{background:linear-gradient(90deg,#1a0a20,#6a2060,#c97ae8)}
+.fill-floraison{background:linear-gradient(90deg,#1a2a0a,#4a6a20,#c9e87a)}
+.fill-rusticite{background:linear-gradient(90deg,#0a1a20,#206080,#7ac9e8)}
+.fill-rarete{background:linear-gradient(90deg,#1a0a0a,#6a2020,#e87a7a)}
+.fill-beaute{background:linear-gradient(90deg,#20100a,#806020,#e8c97a)}
+.profil-value{font-size:12px;color:var(--gold);width:30px;text-align:right}
+
+.rank-list{padding:12px}
+.rank-item{display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer}
+.rank-num{width:28px;text-align:center;font-family:'IM Fell English',serif;color:var(--muted);font-size:18px;flex-shrink:0}
+.rank-num.top3{color:var(--gold);font-size:20px}
+.rank-emoji{font-size:22px;flex-shrink:0}
+.rank-info{flex:1;min-width:0}
+.rank-name{font-family:'IM Fell English',serif;color:var(--cream);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-region{font-size:11px;color:var(--muted)}
+.rank-bar-wrap{width:90px;flex-shrink:0}
+.rank-bar{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:3px}
+.rank-fill{height:100%;background:linear-gradient(90deg,#1a0a20,#c9a84c);border-radius:3px}
+.rank-score{font-size:11px;color:var(--gold);text-align:right}
+
+#mapView{display:flex;flex-direction:column;flex:1;overflow:hidden}
+#mapContainer{flex:1;min-height:0}
+#map{width:100%;height:100%}
+.leaflet-popup-content-wrapper{background:var(--bg2)!important;border:1px solid var(--gold)!important;border-radius:8px!important;color:var(--cream)!important}
+.leaflet-popup-tip{background:var(--bg2)!important}
+.popup-name{font-family:'IM Fell English',serif;font-size:14px;color:var(--gold);margin-bottom:4px}
+.popup-btn{background:var(--accent);border:1px solid var(--gold);border-radius:4px;color:var(--gold);padding:4px 10px;font-size:12px;margin-top:6px;cursor:pointer;font-family:inherit;display:block;width:100%;text-align:center}
+
+/* ROSERAIES */
+.roseraie-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin:0 12px 10px;cursor:pointer;transition:border-color .2s}
+.roseraie-card:active{border-color:var(--gold)}
+.roseraie-card-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.roseraie-emoji{font-size:26px}
+.roseraie-title{font-family:'IM Fell English',serif;font-size:17px;color:var(--cream)}
+.roseraie-pays{font-size:12px;color:var(--muted)}
+.roseraie-meta{display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.roseraie-meta span{color:var(--gold)}
+.roseraie-desc{font-size:13px;color:var(--text);line-height:1.6;margin-top:6px}
+
+#roseraieDetail{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:9999;display:none;flex-direction:column;overflow:hidden}
+.roseraie-detail-header{padding-top:calc(14px + env(safe-area-inset-top));background:var(--bg);flex-shrink:0;border-bottom:1px solid var(--border)}
+.roseraie-detail-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.roseraie-section{margin-bottom:20px}
+.roseraie-section h3{font-family:'IM Fell English',serif;color:var(--gold2);font-size:16px;margin-bottom:10px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+.rose-recommandee{background:var(--bg3);border-left:3px solid var(--gold);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13px;color:var(--gold2);margin-bottom:8px}
+
+.quiz-container{padding:16px}
+.quiz-score-bar{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;text-align:center}
+.quiz-score-num{font-family:'IM Fell English',serif;font-size:36px;color:var(--gold)}
+.quiz-score-label{font-size:12px;color:var(--muted)}
+.quiz-question{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px}
+.quiz-q-text{font-family:'IM Fell English',serif;font-size:17px;color:var(--cream);margin-bottom:14px;line-height:1.5}
+.quiz-answers{display:flex;flex-direction:column;gap:8px}
+.quiz-answer{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:14px;color:var(--text);cursor:pointer;text-align:left;font-family:inherit;transition:all .2s}
+.quiz-answer.correct{background:#1a3a1f;border-color:#4a7c59;color:#8abf9a}
+.quiz-answer.wrong{background:#3a1a1a;border-color:#7c4a4a;color:#bf8a8a}
+.quiz-answer.revealed{pointer-events:none}
+.quiz-next{width:100%;background:var(--accent);border:1px solid var(--gold);border-radius:8px;padding:12px;font-family:'IM Fell English',serif;font-size:16px;color:var(--gold);cursor:pointer;margin-top:8px;display:none}
+.quiz-reset{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:inherit;font-size:14px;color:var(--muted);cursor:pointer;margin-top:8px}
+
+.histoire-container{padding:12px}
+.histoire-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
+.histoire-card-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.histoire-emoji{font-size:26px;flex-shrink:0}
+.histoire-period{font-family:'IM Fell English',serif;font-size:15px;color:var(--gold2)}
+.histoire-era{font-size:11px;color:var(--muted)}
+.histoire-text{font-size:13px;line-height:1.7;color:var(--text)}
+
+.apps-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:12px}
+.app-item{display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.app-icon{width:58px;height:58px;border-radius:12px;background:var(--bg3);border:1px solid var(--border);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:26px}
+.app-icon img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.app-name{font-size:10px;color:var(--muted);text-align:center;line-height:1.3}
+.apps-section-title{font-family:'IM Fell English',serif;color:var(--gold);font-size:16px;padding:12px 16px 4px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.badge-dl{display:block;margin:16px auto 4px;height:40px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="header">
+    <div class="header-inner">
+      <div class="app-title" id="appTitleEl">🌹 Rosiers du Monde</div>
+      <button class="lang-btn" onclick="toggleLang()">🇬🇧</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('list',this)">🌹</button>
+      <button class="tab" onclick="switchTab('rank',this)">🏆</button>
+      <button class="tab" onclick="switchTab('map',this)">🗺️</button>
+      <button class="tab" onclick="switchTab('roseraies',this)">🏛️</button>
+      <button class="tab" onclick="switchTab('histoire',this)">📜</button>
+      <button class="tab" onclick="switchTab('quiz',this)">❓</button>
+      <button class="tab" onclick="switchTab('apps',this)">📱</button>
+    </div>
+  </div>
+
+  <div id="listView" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+    <div class="search-bar">
+      <div class="search-wrap">
+        <input class="search-input" id="searchInput" placeholder="Rechercher un rosier..." oninput="onSearch(this.value)"/>
+        <button class="search-clear" id="searchClear" onclick="clearSearch()">✕</button>
+      </div>
+    </div>
+    <div class="chips" id="chipsContainer"></div>
+    <div class="main" id="cardsContainer"></div>
+  </div>
+
+  <div id="rankView" class="main hidden">
+    <div class="rank-list" id="rankList"></div>
+  </div>
+
+  <div id="mapView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+    <div id="mapContainer" style="flex:1;min-height:0">
+      <div id="map" style="width:100%;height:100%"></div>
+    </div>
+  </div>
+
+  <div id="roseraiesView" class="main hidden">
+    <div id="roseraiesList"></div>
+  </div>
+
+  <div id="histoireView" class="main hidden">
+    <div class="histoire-container" id="histoireContainer"></div>
+  </div>
+
+  <div id="quizView" class="main hidden">
+    <div class="quiz-container" id="quizContainer"></div>
+  </div>
+
+  <div id="appsView" class="main hidden">
+    <div id="appsList"></div>
+  </div>
+
+  <!-- DETAIL ROSIER -->
+  <div id="detailView">
+    <div class="detail-header">
+      <div class="detail-header-inner">
+        <button class="back-btn" onclick="closeDetail()">←</button>
+        <div class="detail-title" id="detailTitle"></div>
+      </div>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+
+  <!-- DETAIL ROSERAIE -->
+  <div id="roseraieDetail">
+    <div class="roseraie-detail-header">
+      <div class="detail-header-inner">
+        <button class="back-btn" onclick="closeRoseraie()">←</button>
+        <div class="detail-title" id="roseraieDetailTitle"></div>
+      </div>
+    </div>
+    <div class="roseraie-detail-body" id="roseraieDetailBody"></div>
+  </div>
+
+</div>
+<script>
+// ===================== DONNÉES =====================
+const ROSIERS = [
+  // ROSES ANCIENNES
+  {id:1,e:'🌹',classe:'Roses anciennes',
+   fr:{n:'Fleur de Damas',o:'Moyen-Orient (Syrie)',d:'La Rosa damascena, cultivée depuis l\'Antiquité en Syrie autour de Damas, est la rose des parfumeurs par excellence. Ses grandes fleurs rose carmin aux pétales serrés libèrent un arôme de rose absolue incomparable, à l\'origine de l\'industrie de la parfumerie en Bulgarie (Vallée des Roses) et au Maroc. Jadis utilisée en médecine arabe, ses pétales entrent dans la composition de l\'eau de rose, du sirop et de la confiture. Elle refleurit une fois par an, en juin.',
+   anecdote:'La "Vallée des Roses" bulgare produit 70 % de l\'essence de rose mondiale.',conseil:'Excellente en haie naturelle parfumée.'},
+   en:{n:'Damask Rose',o:'Middle East (Syria)',d:'Rosa damascena, cultivated since antiquity around Damascus, is the perfumer\'s rose par excellence. Its large, densely-petalled carmine-pink flowers release an incomparable rose absolute aroma, the foundation of Bulgaria\'s and Morocco\'s perfume industries. Used in Arabic medicine, its petals go into rosewater, syrup and jam. It flowers once a year, in June.',
+   anecdote:'Bulgaria\'s "Valley of Roses" produces 70% of the world\'s rose essential oil.',conseil:'Excellent as a fragrant natural hedge.'},
+   region:'Asie',wiki:'Rosa damascena',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Rosa_damascena_003.JPG/500px-Rosa_damascena_003.JPG',couleur:'Rose carmin',floraison:'Juin',parfum:98,floraison_s:60,rusticite:75,rarete:55,beaute:90,lat:33.5,lng:36.3},
+
+  {id:2,e:'🌸',classe:'Roses anciennes',
+   fr:{n:'Rose Gallica Officinalis',o:'Europe (France, Italie)',d:'Surnommée "Rose des apothicaires" ou "Rose de Provins", cette Gallica est l\'une des plus anciennes roses cultivées en Europe. Connue depuis le XIIIe siècle à Provins (Seine-et-Marne), elle était cultivée pour ses vertus médicinales : ses pétales séchés servent en herboristerie (infusions, onguents). Fleurs semi-doubles rouge-rose éclatant aux étamines dorées. Provins en était un centre de commerce européen majeur.',
+   anecdote:'Provins, capitale mondiale de la rose médiévale, est classée au patrimoine de l\'UNESCO.',conseil:'Rustique, peu exigeante, idéale pour jardins naturels.'},
+   en:{n:'Apothecary\'s Rose',o:'Europe (France, Italy)',d:'Nicknamed the "Apothecary\'s Rose" or "Rose de Provins", this Gallica is one of the oldest roses cultivated in Europe. Known since the 13th century in Provins, its dried petals are used in herbal medicine. Semi-double brilliant red-pink flowers with golden stamens.',
+   anecdote:'Provins, the medieval world rose capital, is a UNESCO World Heritage Site.',conseil:'Hardy and undemanding, ideal for natural gardens.'},
+   region:'Europe',wiki:'Rosa gallica var. officinalis',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Rosa_gallica_officinalis_bud.jpg/500px-Rosa_gallica_officinalis_bud.jpg',couleur:'Rouge-rose',floraison:'Juin',parfum:85,floraison_s:55,rusticite:90,rarete:40,beaute:80,lat:48.6,lng:3.3},
+
+  {id:3,e:'🤍',classe:'Roses anciennes',
+   fr:{n:'Rosa Alba Maxima',o:'Europe (Moyen Âge)',d:'La "Grande Rose Blanche", Albas sont parmi les roses les plus anciennes d\'Europe, connues des Grecs et des Romains. Ses fleurs blanc crème aux reflets roses dégagent un parfum suave caractéristique. Symbolisée par la maison York dans la Guerre des Deux Roses, elle est d\'une robustesse exceptionnelle, résistant au froid, aux maladies et à la mi-ombre. Son feuillage glauque bleuté est particulièrement décoratif.',
+   anecdote:'La rose blanche fut l\'emblème de la maison d\'York lors de la guerre des Deux Roses (1455-1485).',conseil:'Tolère la mi-ombre mieux que toute autre rose.'},
+   en:{n:'Rosa Alba Maxima',o:'Europe (Middle Ages)',d:'The "Great White Rose" is one of Europe\'s oldest, known to Greeks and Romans. Its cream-white flowers with pink tints exude a characteristic suave fragrance. Symbolised by the House of York in the Wars of the Roses, it is exceptionally robust, resisting cold, disease and partial shade.',
+   anecdote:'The white rose was the emblem of the House of York in the Wars of the Roses (1455-1485).',conseil:'Tolerates partial shade better than any other rose.'},
+   region:'Europe',wiki:'Rosa × alba',wt:'https://upload.wikimedia.org/wikipedia/commons/d/d8/Rosa_alba_resized.JPG',couleur:'Blanc crème',floraison:'Juin',parfum:80,floraison_s:55,rusticite:95,rarete:50,beaute:85,lat:51.5,lng:-1.5},
+
+  {id:4,e:'💜',classe:'Roses anciennes',
+   fr:{n:'Cardinal de Richelieu',o:'France (vers 1840)',d:'Chef-d\'œuvre des rosiers Gallica, le Cardinal de Richelieu doit son nom au célèbre ministre de Louis XIII. Ses fleurs passent du rouge carmin à leur ouverture au pourpre profond puis au violet-gris soyeux en se déployant. Parmi les roses les plus spectaculaires par sa palette chromatique. Sans épines notables, port buissonnant élégant, floraison parfumée en juin. Cultivar historique incontournable des collections.',
+   anecdote:'Ses fleurs changent de couleur au fil de leur épanouissement, du rouge au gris-violet.',conseil:'À associer avec des roses blanches pour un effet maximal.'},
+   en:{n:'Cardinal de Richelieu',o:'France (c.1840)',d:'A Gallica masterpiece named after Louis XIII\'s famous minister. Its flowers transition from carmine-red at opening to deep purple then silky violet-grey as they unfurl. Among the most spectacular roses for chromatic range. Near thornless, elegant bushy habit, fragrant June flowering.',
+   anecdote:'Its flowers change colour as they open, from red to violet-grey.',conseil:'Pair with white roses for maximum effect.'},
+   region:'Europe',wiki:'Rosa \'Cardinal de Richelieu\'',wt:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Rosa_'Cardinal_de_Richelieu'_kz01.jpg/500px-Rosa_'Cardinal_de_Richelieu'_kz01.jpg",couleur:'Pourpre-violet',floraison:'Juin',parfum:82,floraison_s:55,rusticite:80,rarete:65,beaute:92,lat:46.8,lng:2.5},
+
+  {id:5,e:'🌿',classe:'Roses anciennes',
+   fr:{n:'Souvenir de la Malmaison',o:'France (1843)',d:'Née à la célèbre roseraie de l\'Impératrice Joséphine à Malmaison, cette Bourbon est l\'une des icônes de la rose historique. Ses immenses fleurs en quartiers rose crème nacré sont d\'une beauté envoûtante. Parfum capiteux, remontante. Seul inconvénient : ses fleurs souffrent de la pluie et du temps humide (les pétales se soudent). Souvent cultivée en grimpante contre un mur abrité. L\'une des plus admirées dans les jardins Victorian.',
+   anecdote:'Elle fut créée en hommage à la roseraie de l\'Impératrice Joséphine, la plus grande collection de roses de l\'époque.',conseil:'À planter en situation abritée de la pluie.'},
+   en:{n:'Souvenir de la Malmaison',o:'France (1843)',d:'Born at Empress Joséphine\'s famous rose garden at Malmaison, this Bourbon is an icon of historic roses. Its enormous quartered flowers in pearlescent pink-cream are hauntingly beautiful. Heady fragrance, repeat-flowering. Its only flaw: flowers suffer in rain (petals ball). Often grown as a climber against a sheltered wall.',
+   anecdote:'Created as a tribute to Empress Joséphine\'s rose garden, the largest collection of its time.',conseil:'Plant in a situation sheltered from rain.'},
+   region:'Europe',wiki:'Souvenir de la Malmaison',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Rosa_sp.265.jpg/500px-Rosa_sp.265.jpg',couleur:'Rose crème',floraison:'Remontante',parfum:90,floraison_s:70,rusticite:60,rarete:60,beaute:95,lat:48.87,lng:2.17},
+
+  {id:6,e:'⚓',classe:'Rosiers de Noisette',
+   fr:{n:'Maréchal Niel',o:'France (1864)',d:'La reine des rosiers de Noisette, créée par Pradel en 1864 et dédiée au maréchal Adolphe Niel. Ses grandes fleurs jaune d\'or se penchent gracieusement sous leur propre poids. Parfum de thé exquis, intense. Grimpante vigoureuse pouvant atteindre 5 mètres. Semi-rustique, elle s\'épanouit mieux dans les régions chaudes ou contre un mur exposé sud. Long remontante, elle peut fleurir de mai à décembre dans les bons hivers.',
+   anecdote:'Nommée en l\'honneur du maréchal Niel, Ministre de la Guerre de Napoléon III.',conseil:'Idéale pour une véranda ou un mur exposé au sud.'},
+   en:{n:'Maréchal Niel',o:'France (1864)',d:'Queen of Noisette roses, created in 1864 and dedicated to Marshal Adolphe Niel. Its large golden-yellow flowers bow gracefully under their own weight. Exquisite tea fragrance, intense. Vigorous climber reaching 5 metres. Semi-hardy, thriving best in warm regions or against a south-facing wall.',
+   anecdote:'Named in honour of Marshal Niel, Minister of War under Napoleon III.',conseil:'Ideal for a veranda or south-facing wall.'},
+   region:'Europe',wiki:'Maréchal Niel (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Rose_Mar%C3%A9chal_Niel.jpg/500px-Rose_Mar%C3%A9chal_Niel.jpg',couleur:'Jaune d\'or',floraison:'Remontante',parfum:92,floraison_s:75,rusticite:55,rarete:70,beaute:90,lat:43.8,lng:3.2},
+
+  {id:7,e:'❄️',classe:'Rosiers floribunda',
+   fr:{n:'Iceberg (Fée des Neiges)',o:'Allemagne (1958)',d:'La rose blanche la plus plantée au monde, créée par Reimer Kordes en Allemagne. Ses corymbes de fleurs blanc pur immaculé couvrent le buisson de mai aux premières gelées avec une générosité sans égale. Très rustique, résistante aux maladies, elle s\'adapte à presque tous les sols et climats. Son nom anglais "Iceberg" et français "Fée des Neiges" évoquent ses fleurs d\'une blancheur éclatante. Excellente en haie, en massif ou en grimpante (mutation de 1968).',
+   anecdote:'Vendue à plus de 100 millions d\'exemplaires depuis 1958, c\'est la rose la plus commercialisée de l\'histoire.',conseil:'Supporte la mi-ombre et les sols argileux.'},
+   en:{n:'Iceberg (Schneewittchen)',o:'Germany (1958)',d:'The most planted white rose in the world, bred by Reimer Kordes. Its corymbs of pure, immaculate white flowers cover the bush from May to the first frosts with unequalled generosity. Very hardy, disease-resistant, it adapts to almost any soil and climate. Its name evokes its dazzling white flowers. Excellent as a hedge, in a border, or as a climber (1968 sport).',
+   anecdote:'Sold over 100 million times since 1958 — history\'s most commercialised rose.',conseil:'Tolerates partial shade and clay soils.'},
+   region:'Europe',wiki:'Iceberg (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Rosa_Iceberg_1.jpg/500px-Rosa_Iceberg_1.jpg',couleur:'Blanc pur',floraison:'Très remontante',parfum:45,floraison_s:98,rusticite:95,rarete:10,beaute:85,lat:53.5,lng:10.0},
+
+  {id:8,e:'☮️',classe:'Hybrides de thé',
+   fr:{n:'Mme A. Meilland (La Paix)',o:'France (1935)',d:'La rose la plus vendue au monde, créée par Francis Meilland en 1935. Ses fleurs jaune crème bordées de rose, d\'un diamètre pouvant atteindre 15 cm, sont d\'une beauté solennelle. Distribuée lors de la Conférence de San Francisco fondatrice de l\'ONU en 1945, chaque délégué reçut une fleur — elle devint ainsi le symbole international de la paix. Primée dans le monde entier. Une tige porte un seul bouton parfait sur hampe longue.',
+   anecdote:'Des exemplaires furent offerts aux délégués de l\'ONU lors de sa fondation en 1945, symbole d\'espoir après-guerre.',conseil:'Tailler long pour obtenir les plus grandes fleurs.'},
+   en:{n:'Mme A. Meilland (Peace)',o:'France (1935)',d:'The world\'s most sold rose, bred by Francis Meilland in 1935. Its cream-yellow flowers edged in pink, up to 15 cm across, are of solemn beauty. Distributed at the 1945 San Francisco UN founding conference — each delegate received a bloom — it became the international symbol of peace. Prize-winner worldwide.',
+   anecdote:'Specimens were given to UN delegates at its 1945 founding, a symbol of post-war hope.',conseil:'Prune long to obtain the largest flowers.'},
+   region:'Europe',wiki:'Peace (rose)',wt:"https://upload.wikimedia.org/wikipedia/commons/6/6f/Rose_Peace.jpg",couleur:'Jaune-rose',floraison:'Remontante',parfum:55,floraison_s:75,rusticite:85,rarete:10,beaute:92,lat:43.7,lng:7.25},
+
+  {id:9,e:'🌹',classe:'Roses anglaises',
+   fr:{n:'Gertrude Jekyll',o:'Angleterre (David Austin, 1986)',d:'Créée par David Austin et nommée d\'après la grande jardinière anglaise Gertrude Jekyll (1843-1932), cette rose est l\'une des plus parfumées de la gamme Austin. Ses grandes rosaces rose carmin profond libèrent un parfum de vieille rose d\'une intensité rare, unanimement salué par les experts. Très remontante. Port buissonnant vigoureux. Désignée "Rose du XXe siècle" en 2000. Parfaite en association avec des vivaces bleues et lavande.',
+   anecdote:'Nommée "Rose du XXe siècle" par la Royal National Rose Society en 2000.',conseil:'Associer aux salvias et agapanthes pour un tableau anglais.'},
+   en:{n:'Gertrude Jekyll',o:'England (David Austin, 1986)',d:'Bred by David Austin and named after the great English gardener Gertrude Jekyll (1843-1932), this is one of the most fragrant roses in the Austin range. Its large, deep carmine-pink rosettes release an old rose fragrance of rare intensity, unanimously acclaimed. Very repeat-flowering. Vigorous bushy habit. Named "Rose of the 20th Century" in 2000.',
+   anecdote:'Named "Rose of the 20th Century" by the Royal National Rose Society in 2000.',conseil:'Combine with salvias and agapanthus for an English tableau.'},
+   region:'Europe',wiki:'Gertrude Jekyll (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Rose_%27Gertrude_Jekyll%27_01.JPG/960px-Rose_%27Gertrude_Jekyll%27_01.JPG',couleur:'Rose carmin',floraison:'Très remontante',parfum:97,floraison_s:85,rusticite:80,rarete:30,beaute:95,lat:51.5,lng:-1.8},
+
+  {id:10,e:'🌼',classe:'Roses anglaises',
+   fr:{n:'Graham Thomas',o:'Angleterre (David Austin, 1983)',d:'La plus célèbre des roses jaunes modernes, nommée en hommage à Graham Stuart Thomas, éminent rosiériste et écrivain anglais qui réunit la collection de roses anciennes de l\'abbaye de Mottisfont. Ses fleurs en coupe profonde jaune beurre pur s\'ouvrent progressivement sur une rosette lumineuse. Parfum de thé fruité. Vigoureuse, peut se former en grimpant. Médaille d\'or Royal National Rose Society. L\'une des premières Austin à conquérir le monde.',
+   anecdote:'Le vrai Graham Thomas fut le premier à réunir la plus grande collection de roses anciennes au monde, à l\'abbaye de Mottisfont.',conseil:'Peut être conduite en grimpante sur un treillis de 2 m.'},
+   en:{n:'Graham Thomas',o:'England (David Austin, 1983)',d:'The most famous modern yellow rose, named in tribute to Graham Stuart Thomas, the eminent rosarian who assembled the old rose collection at Mottisfont Abbey. Its deep-cupped pure butter-yellow flowers gradually open into a luminous rosette. Fruity tea fragrance. Vigorous, can be trained as a climber. Royal National Rose Society Gold Medal.',
+   anecdote:'The real Graham Thomas was the first to assemble the world\'s largest old rose collection, at Mottisfont Abbey.',conseil:'Can be trained as a climber on a 2m trellis.'},
+   region:'Europe',wiki:'Graham Thomas (rose)',wt:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Rosa_'Graham_Thomas'_J1.JPG/500px-Rosa_'Graham_Thomas'_J1.JPG",couleur:'Jaune doré',floraison:'Très remontante',parfum:80,floraison_s:85,rusticite:80,rarete:25,beaute:92,lat:51.1,lng:-1.5},
+
+  {id:11,e:'🏰',classe:'Rosiers Bourbon',
+   fr:{n:'Zéphirine Drouhin',o:'France (1868)',d:'La rose "sans épines" par excellence, créée par Bizot en 1868. Ses longues tiges lisses, absolument sans épines, en font la favorite des familles avec enfants. Ses fleurs rose framboise lumineux, semi-doubles, dégagent un parfum intense et sucré. Très remontante, elle fleurit de mai à décembre. Peut se conduire en grimpante (3-4 m) ou en buisson. Tolère une légère mi-ombre. Historiquement cultivée sur les façades de maisons de campagne anglaises.',
+   anecdote:'La seule grande rose grimpante pratiquement sans épines, d\'où sa popularité dans les jardins familiaux.',conseil:'Parfaite contre un mur ou une clôture accessible aux enfants.'},
+   en:{n:'Zéphirine Drouhin',o:'France (1868)',d:'The "thornless" rose par excellence, bred by Bizot in 1868. Its long smooth, thorn-free canes make it the favourite in family gardens. Its luminous raspberry-pink, semi-double flowers exude an intense sweet fragrance. Very repeat-flowering, from May to December. Can be trained as a climber (3-4m) or grown as a bush. Tolerates light partial shade.',
+   anecdote:'The only major climbing rose that is virtually thornless, hence its family-garden popularity.',conseil:'Perfect against a wall or fence accessible to children.'},
+   region:'Europe',wiki:'Zéphirine Drouhin',wt:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Rosa_'Zephirine_Drouhin'.jpg/500px-Rosa_'Zephirine_Drouhin'.jpg",couleur:'Rose framboise',floraison:'Très remontante',parfum:88,floraison_s:90,rusticite:75,rarete:40,beaute:85,lat:47.0,lng:2.8},
+
+  {id:12,e:'🥇',classe:'Hybrides de thé',
+   fr:{n:'Mister Lincoln',o:'États-Unis (Swim & Weeks, 1964)',d:'La rose rouge américaine de référence, créée par Swim et Weeks en 1964 et nommée d\'après Abraham Lincoln. Ses boutons en haute coupe velours rouge profond sur longues tiges rigides sont l\'image même de la rose rouge "parfaite". Parfum intense, riche, classique. Médaille d\'or AARS 1965. Longtemps la rose rouge la plus vendue aux États-Unis. Ses tiges droites de 50 à 70 cm en font une rose de coupe et de bouquet idéale.',
+   anecdote:'Nommée en hommage à Abraham Lincoln, elle fut la rose rouge la plus vendue aux États-Unis pendant 20 ans.',conseil:'Couper les boutons dès qu\'ils montrent la couleur pour les bouquets.'},
+   en:{n:'Mister Lincoln',o:'United States (Swim & Weeks, 1964)',d:'The benchmark American red rose, named after Abraham Lincoln. Its high-centred, deep-red velvet buds on long stiff stems are the image of the "perfect" red rose. Intense, rich, classic fragrance. AARS Gold Medal 1965. Long the best-selling red rose in the USA. Its straight 50-70 cm stems make it an ideal cut and bouquet rose.',
+   anecdote:'Named after Abraham Lincoln, it was America\'s best-selling red rose for 20 years.',conseil:'Cut buds as soon as colour shows for bouquets.'},
+   region:'Amériques',wiki:'Mister Lincoln (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Rosa_%27Mister_Lincoln%27_1964.jpg/500px-Rosa_%27Mister_Lincoln%27_1964.jpg',couleur:'Rouge velours',floraison:'Remontante',parfum:90,floraison_s:75,rusticite:80,rarete:20,beaute:90,lat:37.8,lng:-122.4},
+
+  {id:13,e:'🌺',classe:'Hybrides de thé',
+   fr:{n:'Double Delight',o:'États-Unis (Armstrong, 1977)',d:'Rose bicolore spectaculaire et primée dans le monde entier : ses fleurs blanc crème sont progressivement envahies de rouge-cramoisi depuis les bords, de façon variable selon la chaleur. Plus il fait chaud, plus le rouge est intense. Prix AARS 1977 et James Alexander Gamble Award pour son parfum fruité exceptionnel. L\'une des roses les plus photographiées au monde. Chaque fleur est unique dans sa répartition bicolore.',
+   anecdote:'Doublement récompensée : AARS 1977 pour sa beauté et James Alexander Gamble Award pour son parfum.',conseil:'En plein soleil, le rouge est plus intense et le parfum décuplé.'},
+   en:{n:'Double Delight',o:'United States (Armstrong, 1977)',d:'A world-award-winning spectacular bicolour rose: its cream-white flowers are progressively invaded by red-crimson from the edges, variably according to heat. The hotter the weather, the more intense the red. AARS 1977 prize and James Alexander Gamble Award for its exceptional fruity fragrance. One of the world\'s most photographed roses.',
+   anecdote:'Doubly awarded: AARS 1977 for beauty and James Alexander Gamble Award for fragrance.',conseil:'In full sun, the red is more intense and fragrance multiplied.'},
+   region:'Amériques',wiki:'Double Delight (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Double_Delight_%28Tudor%29_Rose.jpg/500px-Double_Delight_%28Tudor%29_Rose.jpg',couleur:'Blanc-rouge bicolore',floraison:'Remontante',parfum:92,floraison_s:70,rusticite:75,rarete:30,beaute:95,lat:34.0,lng:-118.2},
+
+  {id:14,e:'🧚',classe:'Rosiers polyantha',
+   fr:{n:'The Fairy',o:'Angleterre (Bentall, 1932)',d:'La rosier polyantha la plus plantée au monde, créée par Bentall en 1932. Ses masses de minuscules fleurs rose pâle semi-doubles couvrent un buisson compact et arrondi de l\'été à l\'automne. Indestructible : résistance aux maladies, sécheresse, pollution urbaine. Parfum léger et suave. Idéale en couvre-sol, bordure, bac ou haie basse. Peut également se former en "arbre" (rosier tige). Une valeur sûre pour tous les jardins.',
+   anecdote:'Plantée dans les jardins du palais de Buckingham et de nombreux parcs royaux britanniques.',conseil:'Peut se tailler sévèrement après la première floraison pour relancer.'},
+   en:{n:'The Fairy',o:'England (Bentall, 1932)',d:'The world\'s most planted polyantha rose, bred by Bentall in 1932. Its masses of tiny pale-pink semi-double flowers cover a compact, rounded bush from summer to autumn. Indestructible: resistant to disease, drought, urban pollution. Light suave fragrance. Ideal as ground cover, edging, container or low hedge. Can also be trained as a "standard".',
+   anecdote:'Planted in the grounds of Buckingham Palace and many British royal parks.',conseil:'Can be cut back hard after the first flush to restart.'},
+   region:'Europe',wiki:'The Fairy',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/The_Fairy_Rose.jpg/960px-The_Fairy_Rose.jpg',couleur:'Rose pâle',floraison:'Très remontante',parfum:40,floraison_s:95,rusticite:97,rarete:10,beaute:75,lat:51.5,lng:-0.12},
+
+  {id:15,e:'🗼',classe:'Rosiers de Portland',
+   fr:{n:'Comte de Chambord',o:'France (Moreau-Robert, 1860)',d:'L\'un des rosiers de Portland les plus appréciés, créé par la maison Moreau-Robert à Angers en 1860. Ses fleurs en rosettes denses et très pleines, rose lilacé aux pétales incurvés vers le centre, sont d\'une beauté formelle rappelant les roses peintes dans les tableaux flamands. Parfum exquis de vieille rose. Port compact (1 m) idéal pour les petits jardins. L\'une des meilleures remontantes parmi les roses anciennes.',
+   anecdote:'Un des rares rosiers anciens alliant pleine beauté historique et remontance fiable moderne.',conseil:'Sa compacité en fait un candidat idéal pour un grand bac.'},
+   en:{n:'Comte de Chambord',o:'France (Moreau-Robert, 1860)',d:'One of the most appreciated Portland roses, bred by Moreau-Robert in Angers in 1860. Its dense, very full rosette flowers in lilac-pink with inward-curving petals have a formal beauty recalling roses in Flemish paintings. Exquisite old rose fragrance. Compact habit (1m), ideal for small gardens. One of the best repeat-flowering old roses.',
+   anecdote:'One of the few old roses combining full historical beauty with reliable modern repeat-blooming.',conseil:'Its compactness makes it an ideal candidate for a large container.'},
+   region:'Europe',wiki:'Comte de Chambord (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Rosa_%27Comte_de_Chambord%27_J1.JPG/500px-Rosa_%27Comte_de_Chambord%27_J1.JPG',couleur:'Rose lilacé',floraison:'Très remontante',parfum:90,floraison_s:80,rusticite:78,rarete:60,beaute:90,lat:47.9,lng:1.5},
+
+  {id:16,e:'🍵',classe:'Rosiers thé',
+   fr:{n:'Maman Cochet',o:'France (Cochet, 1893)',d:'L\'une des rosiers thé les plus élégants, créée par Cochet à Lyon en 1893. Ses boutons en urne haute, caractéristiques des Thés, s\'ouvrent sur de grandes fleurs rose saumon au cœur crème. Parfum discret et exquis de thé. Très remontante dans les régions clémentes. Appréciée des fleuristes de l\'époque pour la perfection de ses boutons. Résistante à la chaleur sèche mais fragile au gel : à protéger sous les climats froids.',
+   anecdote:'Primée à l\'Exposition Universelle de Chicago en 1893, l\'année même de sa création.',conseil:'À protéger en hiver dans les zones inférieures à -10°C.'},
+   en:{n:'Maman Cochet',o:'France (Cochet, 1893)',d:'One of the most elegant Tea roses, bred by Cochet in Lyon in 1893. Its characteristic high-urned buds open into large salmon-pink flowers with cream hearts. Discreet, exquisite tea fragrance. Very repeat-flowering in mild regions. Prized by period florists for the perfection of its buds. Heat-tolerant but frost-tender.',
+   anecdote:'Prize-winner at the 1893 Chicago World\'s Fair, the very year of its creation.',conseil:'Protect in winter in zones below -10°C.'},
+   region:'Europe',wiki:'Maman Cochet',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Rosa_Maman_Cochet_2.jpg/500px-Rosa_Maman_Cochet_2.jpg',couleur:'Rose saumon',floraison:'Très remontante',parfum:72,floraison_s:78,rusticite:55,rarete:65,beaute:87,lat:45.75,lng:4.85},
+
+  {id:17,e:'🌸',classe:'Rosiers floribunda',
+   fr:{n:'Queen Elizabeth',o:'États-Unis (Lammerts, 1954)',d:'La rose Grandiflora par excellence, créée par Walter Lammerts et dédiée à la reine Élisabeth II lors de son couronnement en 1954. Son port élancé (jusqu\'à 2 m) et ses bouquets de grandes fleurs rose chaud sur longues tiges rigides lui confèrent une allure royale. Très rustique, résistante aux maladies, elle est souvent classée Grandiflora (classe qu\'elle a contribué à créer) plutôt que Floribunda. Primée mondialement.',
+   anecdote:'Créée la même année que le couronnement d\'Élisabeth II (1953), présentée officiellement en 1954.',conseil:'Sa grande taille convient aux haies et fonds de massifs.'},
+   en:{n:'Queen Elizabeth',o:'United States (Lammerts, 1954)',d:'The Grandiflora rose par excellence, bred by Walter Lammerts and dedicated to Queen Elizabeth II for her 1954 coronation. Its slender habit (up to 2m) and clusters of large, warm-pink flowers on long stiff stems give it a regal bearing. Very hardy and disease-resistant, often classed as Grandiflora (a class it helped create). World prize-winner.',
+   anecdote:'Created the same year as Elizabeth II\'s coronation (1953), officially presented in 1954.',conseil:'Its great size suits hedges and back-of-border plantings.'},
+   region:'Amériques',wiki:'Queen Elizabeth (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Rosa_sp.281.jpg/500px-Rosa_sp.281.jpg',couleur:'Rose chaud',floraison:'Très remontante',parfum:50,floraison_s:90,rusticite:90,rarete:15,beaute:82,lat:40.7,lng:-74.0},
+
+  {id:18,e:'🎩',classe:'Rosiers mousseux',
+   fr:{n:'Chapeau de Napoléon',o:'Suisse (vers 1826)',d:'Curiosité botanique unique en son genre : cette mutation de Rosa centifolia est ornée de sépales envahis d\'une mousse verte dense et veloutée qui évoque le tricorne de l\'Empereur Napoléon — d\'où son nom officiel Rosa × centifolia cristata. Ses grandes fleurs rose vif très doubles et parfumées s\'épanouissent en juin. Port buissonnant vigoureux. Elle ne refleurit pas mais son exubérance printanière est spectaculaire. Pièce de collection incontournable.',
+   anecdote:'Son nom scientifique est Rosa centifolia "Cristata" — la "crête" de mousse sur les sépales est une mutation rare.',conseil:'Tailler peu : c\'est un rosier de collection à laisser s\'exprimer librement.'},
+   en:{n:'Chapeau de Napoléon',o:'Switzerland (c.1826)',d:'A unique botanical curiosity: this Rosa centifolia mutation has sepals covered in dense, velvety green moss recalling Napoleon\'s bicorne hat — hence the name Rosa × centifolia cristata. Its large, very double, fragrant bright-pink flowers open in June. Vigorous bushy habit. It does not repeat-flower but its spring exuberance is spectacular.',
+   anecdote:'Its scientific name is Rosa centifolia "Cristata" — the mossy "crest" on the sepals is a rare mutation.',conseil:'Prune little: it\'s a collector\'s rose best left to express itself freely.'},
+   region:'Europe',wiki:'Rosa × centifolia \'Cristata\'',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Rosa_Centifolia.jpg/500px-Rosa_Centifolia.jpg',couleur:'Rose vif',floraison:'Juin',parfum:80,floraison_s:50,rusticite:78,rarete:80,beaute:85,lat:47.0,lng:8.0},
+
+  {id:19,e:'🟣',classe:'Hybrides remontants',
+   fr:{n:'Reine des Violettes',o:'France (Mille-Malet, 1860)',d:'L\'une des plus poétiques parmi les Hybrides Remontants, créée par Mille-Malet en 1860. Ses fleurs passent du rose vif à l\'ouverture au violet cendré, puis au gris lavande en se déployant — une gamme chromatique unique. Pratiquement sans épines, ses tiges souples et ses fleurs aux pétales très nombreux et recourbés sont d\'une élégance incomparable. Parfum exquis. Port arrondi bien formé. Feuillage lisse caractéristique.',
+   anecdote:'Sa palette chromatique unique — du rose au violet puis au gris — est introuvable chez toute autre rose.',conseil:'Son absence d\'épines en fait une rose idéale pour les enfants et les bouquets.'},
+   en:{n:'Reine des Violettes',o:'France (Mille-Malet, 1860)',d:'One of the most poetic Hybrid Perpetuals, bred by Mille-Malet in 1860. Its flowers transition from bright pink at opening to ashen violet, then lavender-grey — a unique chromatic range. Nearly thornless, its supple stems and many inward-curving petals are of incomparable elegance. Exquisite fragrance. Well-formed rounded habit.',
+   anecdote:'Its unique chromatic palette — from pink to violet to grey — is found in no other rose.',conseil:'Its lack of thorns makes it ideal for children\'s gardens and bouquets.'},
+   region:'Europe',wiki:'Reine des Violettes',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Rosa_%27Reine_des_Violettes%27_-_Rose_Garden%2C_Golden_Gate_Park_-_San_Francisco%2C_CA.jpg/1280px-Rosa_%27Reine_des_Violettes%27_-_Rose_Garden%2C_Golden_Gate_Park_-_San_Francisco%2C_CA.jpg',couleur:'Violet-gris',floraison:'Remontante',parfum:88,floraison_s:65,rusticite:78,rarete:65,beaute:90,lat:48.86,lng:2.35},
+
+  {id:20,e:'🌹',classe:'Rosiers miniatures',
+   fr:{n:'Starina',o:'France (Meilland, 1965)',d:'La rose miniature de référence selon de nombreux experts rosiéristes, créée par Meilland en 1965. Ses petites fleurs rouge-orangé parfaitement formées en haute coupe sont une réduction parfaite d\'un Hybride de Thé. Très remontante, compacte (30-40 cm). Médaille d\'or AARS 1975. A remporté des distinctions sur tous les continents. Résistante aux maladies pour une miniature. Idéale en pot sur balcon, terrasse ou rebord de fenêtre.',
+   anecdote:'Considérée comme le standard mondial de la rose miniature depuis 60 ans par les experts du genre.',conseil:'Arroser par le bas pour éviter l\'oïdium sur le feuillage.'},
+   en:{n:'Starina',o:'France (Meilland, 1965)',d:'The benchmark miniature rose according to many expert rosarians, bred by Meilland in 1965. Its perfectly-formed orange-red high-centred flowers are a perfect miniature of a Hybrid Tea. Very repeat-flowering, compact (30-40cm). AARS Gold Medal 1975. Award-winner on every continent. Disease-resistant for a miniature. Ideal in a pot on balcony or windowsill.',
+   anecdote:'Considered the world standard for miniature roses for 60 years by genre experts.',conseil:'Water from below to avoid powdery mildew on foliage.'},
+   region:'Europe',wiki:'Starina (rose)',wt:'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Rose%2C_Starina%2C_バラ%2C_スタリナ%2C_%2814490053563%29.jpg/1280px-Rose%2C_Starina%2C_バラ%2C_スタリナ%2C_%2814490053563%29.jpg',couleur:'Rouge-orangé',floraison:'Très remontante',parfum:30,floraison_s:92,rusticite:75,rarete:35,beaute:80,lat:43.3,lng:5.38}
+];
+
+// ===================== ROSERAIES =====================
+const ROSERAIES = [
+  {id:'bagatelle',emoji:'🗼',
+   fr:{n:'Roseraie de Bagatelle',pays:'France — Paris (Bois de Boulogne)',annee:'1905',roses:'10 000+',
+   desc:'Fondée en 1905, Bagatelle est la roseraie la plus célèbre de France et l\'une des plus renommées au monde. Elle accueille chaque juin le Concours international de nouvelles roses, l\'un des plus prestigieux au monde. Le parc de Bagatelle, en plein cœur du Bois de Boulogne, offre un cadre romantique de premier ordre avec ses jardins à l\'anglaise, ses orangeries et ses plans d\'eau.',
+   specialite:'Concours international de roses nouvelles',horaires:'7h-20h (été)',acces:'Bois de Boulogne, Paris 16e'},
+   en:{n:'Roseraie de Bagatelle',pays:'France — Paris (Bois de Boulogne)',annee:'1905',roses:'10,000+',
+   desc:'Founded in 1905, Bagatelle is France\'s most famous rose garden and one of the world\'s most renowned. Every June it hosts the prestigious International New Rose Competition. Set in the heart of the Bois de Boulogne, the Bagatelle park offers a supremely romantic setting.',
+   specialite:'International New Rose Competition',horaires:'7am-8pm (summer)',acces:'Bois de Boulogne, Paris 16th'},
+   lat:48.86,lng:2.22,roses_phare:['Mme A. Meilland','Gertrude Jekyll','Iceberg']},
+
+  {id:'valdemarne',emoji:'🌹',
+   fr:{n:'Roseraie du Val-de-Marne',pays:'France — L\'Haÿ-les-Roses',annee:'1894',roses:'16 000',
+   desc:'La plus ancienne roseraie de France (1894), créée par Jules Gravereaux. Ce conservatoire unique abrite 16 000 rosiers représentant toute l\'histoire de la rose, des espèces sauvages aux créations contemporaines. Elle fait l\'objet d\'un programme de restauration historique remarquable. Ses allées ombragées de treilles chargées de grimpantes anciennes constituent un spectacle inoubliable en juin.',
+   specialite:'Conservatoire historique mondial de la rose',horaires:'9h-19h (mai-oct)',acces:'L\'Haÿ-les-Roses (94), RER B'},
+   en:{n:'Roseraie du Val-de-Marne',pays:'France — L\'Haÿ-les-Roses',annee:'1894',roses:'16,000',
+   desc:'France\'s oldest rose garden (1894), created by Jules Gravereaux. This unique conservatory houses 16,000 rose bushes representing the entire history of the rose, from wild species to contemporary creations. Its shaded alleys of ancient climbing roses are an unforgettable spectacle in June.',
+   specialite:'World historical rose conservatory',horaires:'9am-7pm (May-Oct)',acces:'L\'Haÿ-les-Roses (94), RER B'},
+   lat:48.78,lng:2.35,roses_phare:['Cardinal de Richelieu','Souvenir de la Malmaison','Chapeau de Napoléon']},
+
+  {id:'mottisfont',emoji:'🏰',
+   fr:{n:'Abbaye de Mottisfont',pays:'Angleterre — Hampshire',annee:'1972',roses:'500 variétés',
+   desc:'Propriété du National Trust, l\'abbaye de Mottisfont abrite la plus belle collection de roses anciennes d\'Angleterre, rassemblée par Graham Stuart Thomas dans les années 1970. Son jardin clos médiéval, parfumé et romantique, offre un écrin parfait pour les vieilles variétés. En juin lors de la floraison, le parfum est enivrant. Graham Thomas, qui donna son nom à la rose, y travailla toute sa vie.',
+   specialite:'La plus grande collection de roses anglaises anciennes',horaires:'10h-17h30',acces:'Mottisfont, près de Romsey, Hampshire'},
+   en:{n:'Mottisfont Abbey',pays:'England — Hampshire',annee:'1972',roses:'500 varieties',
+   desc:'A National Trust property, Mottisfont Abbey houses England\'s finest old rose collection, assembled by Graham Stuart Thomas in the 1970s. Its medieval walled garden, fragrant and romantic, is the perfect setting for old varieties. In June during flowering, the fragrance is intoxicating.',
+   specialite:'England\'s largest old rose collection',horaires:'10am-5:30pm',acces:'Mottisfont, near Romsey, Hampshire'},
+   lat:51.05,lng:-1.53,roses_phare:['Graham Thomas','Alba Maxima','Comte de Chambord']},
+
+  {id:'europa',emoji:'🌍',
+   fr:{n:'Europa-Rosarium',pays:'Allemagne — Sangerhausen',annee:'1903',roses:'8 700 variétés',
+   desc:'La plus grande collection de rosiers au monde avec plus de 8 700 variétés et 80 000 plantes sur 12 hectares. Fondé en 1903, l\'Europa-Rosarium de Sangerhausen représente toute l\'histoire de la rose depuis ses origines sauvages. La collection inclut de nombreuses variétés autrement disparues. Classé site exceptionnel par les associations mondiales de rosiers.',
+   specialite:'La plus grande collection de rosiers au monde',horaires:'9h-20h (saison)',acces:'Sangerhausen, Saxe-Anhalt'},
+   en:{n:'Europa-Rosarium',pays:'Germany — Sangerhausen',annee:'1903',roses:'8,700 varieties',
+   desc:'The world\'s largest rose collection with over 8,700 varieties and 80,000 plants across 12 hectares. Founded in 1903, the Europa-Rosarium represents the entire history of the rose from its wild origins. The collection includes many varieties otherwise extinct.',
+   specialite:'The world\'s largest rose collection',horaires:'9am-8pm (season)',acces:'Sangerhausen, Saxony-Anhalt'},
+   lat:51.47,lng:11.3,roses_phare:['Reine des Violettes','Maréchal Niel','Zéphirine Drouhin']},
+
+  {id:'portland',emoji:'🌲',
+   fr:{n:'International Rose Test Garden',pays:'États-Unis — Portland, Oregon',annee:'1917',roses:'10 000+',
+   desc:'Le plus ancien jardin d\'essai de roses aux États-Unis, créé en 1917. Situé sur les hauteurs de Portland avec une vue panoramique sur le mont Hood et le mont St. Helens. Plus de 650 variétés testées en continu. Portland est surnommée "City of Roses". Le jardin accueille chaque année l\'International Rose Test Garden Award. Entrée libre.',
+   specialite:'Plus ancien garden test de roses des USA',horaires:'7h30-21h (été)',acces:'Washington Park, Portland, Oregon'},
+   en:{n:'International Rose Test Garden',pays:'United States — Portland, Oregon',annee:'1917',roses:'10,000+',
+   desc:'The oldest rose test garden in the United States, created in 1917. Set on the heights of Portland with panoramic views of Mount Hood and Mount St. Helens. Over 650 varieties tested continuously. Portland is nicknamed "City of Roses". Free admission.',
+   specialite:'Oldest rose test garden in the USA',horaires:'7:30am-9pm (summer)',acces:'Washington Park, Portland, Oregon'},
+   lat:45.52,lng:-122.71,roses_phare:['Queen Elizabeth','Mister Lincoln','Double Delight']},
+
+  {id:'giardino',emoji:'🌺',
+   fr:{n:'Giardino delle Rose',pays:'Italie — Florence',annee:'1865',roses:'1 000+',
+   desc:'Perché sur les hauteurs de Florence face au Palazzo Pitti et aux collines du Chianti, ce jardin romantique offre l\'une des plus belles vues de la ville. 1000 variétés de rosiers dans un décor toscan incomparable. Sculptures contemporaines entre les parterres. La période de floraison (mai-juin) attire des milliers de visiteurs. Entrée libre.',
+   specialite:'Vue panoramique sur Florence depuis les jardins',horaires:'9h-20h (mai-juin)',acces:'Viale Giuseppe Poggi, Florence'},
+   en:{n:'Giardino delle Rose',pays:'Italy — Florence',annee:'1865',roses:'1,000+',
+   desc:'Perched on the heights of Florence facing the Palazzo Pitti and the Chianti hills, this romantic garden offers one of the city\'s finest views. 1,000 rose varieties in an incomparable Tuscan setting. Contemporary sculptures between the beds. Free admission.',
+   specialite:'Panoramic view over Florence from the gardens',horaires:'9am-8pm (May-Jun)',acces:'Viale Giuseppe Poggi, Florence'},
+   lat:43.76,lng:11.26,roses_phare:['Maman Cochet','Gertrude Jekyll','The Fairy']},
+
+  {id:'geneve',emoji:'🏔️',
+   fr:{n:'Parc de La Grange',pays:'Suisse — Genève',annee:'1945',roses:'12 000',
+   desc:'La roseraie de Genève, nichée dans le parc de La Grange en bord du lac Léman, réunit 12 000 rosiers et offre une vue imprenable sur le jet d\'eau, les Alpes et le Jura. Accueil du Concours international de Genève chaque juin. Entrée libre. L\'une des plus belles roseraies publiques européennes.',
+   specialite:'Concours international de Genève, vue sur les Alpes',horaires:'Ouvert toute l\'année',acces:'Parc de La Grange, Genève'},
+   en:{n:'Parc de La Grange',pays:'Switzerland — Geneva',annee:'1945',roses:'12,000',
+   desc:'Geneva\'s rose garden, nestled in the Parc de La Grange on the shores of Lake Geneva, brings together 12,000 rose bushes with stunning views of the jet d\'eau, the Alps and the Jura. Hosts the Geneva International Competition each June. Free admission.',
+   specialite:'Geneva International Competition, Alpine views',horaires:'Open year-round',acces:'Parc de La Grange, Geneva'},
+   lat:46.2,lng:6.17,roses_phare:['Iceberg','Double Delight','Starina']},
+
+  {id:'maison_blanche',emoji:'🏛️',
+   fr:{n:'Roseraie de la Maison-Blanche',pays:'États-Unis — Washington D.C.',annee:'1913',roses:'40 variétés',
+   desc:'Le "Rose Garden" de la Maison-Blanche, créé en 1913, fut entièrement repensé par Jacqueline Kennedy en 1962. Cadre de cérémonies officielles, de conférences de presse et de remises de médailles. Exclusivement composé de roses américaines hybrides de thé et floribundas blanches, roses et rouges. Visible depuis l\'Oval Office. Un symbole de l\'Amérique dans le monde entier.',
+   specialite:'Jardin officiel des cérémonies présidentielles',horaires:'Lors des visites guidées officielles',acces:'The White House, Washington D.C.'},
+   en:{n:'White House Rose Garden',pays:'United States — Washington D.C.',annee:'1913',roses:'40 varieties',
+   desc:'The White House Rose Garden, created in 1913, was entirely redesigned by Jacqueline Kennedy in 1962. The setting for official ceremonies, press conferences and medal presentations. Composed exclusively of American hybrid tea and floribunda roses in white, pink and red. Visible from the Oval Office.',
+   specialite:'Official garden for presidential ceremonies',horaires:'During official guided tours',acces:'The White House, Washington D.C.'},
+   lat:38.9,lng:-77.04,roses_phare:['Queen Elizabeth','Mister Lincoln','The Fairy']},
+
+  {id:'rome',emoji:'🏛',
+   fr:{n:'Roseraie de Rome',pays:'Italie — Rome',annee:'1931',roses:'1 100 variétés',
+   desc:'Nichée sur les pentes de l\'Aventin face au Colisée, au Forum et au Palatin, la roseraie municipale de Rome offre un panorama historique saisissant. Accueille le Prix de Rome décerné aux meilleures nouvelles variétés. Ouverte uniquement en mai-juin lors de la floraison. L\'entrée est gratuite. Une expérience unique alliant deux mille ans d\'histoire et la beauté des roses.',
+   specialite:'Vue sur le Colisée, Prix de Rome pour nouvelles variétés',horaires:'Mai-Juin uniquement',acces:'Via di Valle Murcia, Rome (Aventin)'},
+   en:{n:'Rose Garden of Rome',pays:'Italy — Rome',annee:'1931',roses:'1,100 varieties',
+   desc:'Nestled on the slopes of the Aventine Hill facing the Colosseum, Forum and Palatine, Rome\'s municipal rose garden offers a striking historical panorama. Hosts the Prix de Rome for the best new varieties. Open only in May-June during flowering. Free admission.',
+   specialite:'View of the Colosseum, Prix de Rome for new varieties',horaires:'May-June only',acces:'Via di Valle Murcia, Rome (Aventine)'},
+   lat:41.88,lng:12.48,roses_phare:['Reine des Violettes','Chapeau de Napoléon','Maman Cochet']},
+
+  {id:'aramaki',emoji:'⛩️',
+   fr:{n:'Roseraie Aramaki',pays:'Japon — Osaka',annee:'1990',roses:'4 000',
+   desc:'Joyau floral au sein du parc Tsurumi Ryokuchi d\'Osaka, la roseraie Aramaki intègre harmonieusement cultivars occidentaux primés et variétés japonaises spécifiques. 4000 rosiers sur plusieurs hectares organisés en zones thématiques. La floraison printanière (mai) et la remontée d\'automne (octobre-novembre) attirent des millions de visiteurs. Un témoignage du goût japonais pour la perfection formelle.',
+   specialite:'Alliance de la tradition rosière japonaise et occidentale',horaires:'9h-17h',acces:'Parc Tsurumi Ryokuchi, Osaka'},
+   en:{n:'Aramaki Rose Garden',pays:'Japan — Osaka',annee:'1990',roses:'4,000',
+   desc:'A floral jewel within Osaka\'s Tsurumi Ryokuchi park, the Aramaki garden harmoniously integrates prize-winning western cultivars with specific Japanese varieties. 4,000 rose bushes across several thematic zones. Spring flowering (May) and autumn reflowering (Oct-Nov) attract millions of visitors.',
+   specialite:'Alliance of Japanese and Western rose tradition',horaires:'9am-5pm',acces:'Tsurumi Ryokuchi Park, Osaka'},
+   lat:34.72,lng:135.63,roses_phare:['Iceberg','Graham Thomas','Starina']}
+];
+
+// ===================== HISTOIRE =====================
+const HISTOIRE=[
+  {emoji:'🏺',fr:{periode:'Antiquité — La Rose des Dieux',ere:'VIe millénaire av. J.-C. – IVe s. ap. J.-C.',texte:'Les plus anciens fossiles de roses datent de 35 millions d\'années. La culture de la rose remonte à 5 000 ans en Chine. Dans la Grèce antique, la rose est sacrée : Aphrodite la teinte de rouge avec son sang. Les Romains en font un symbole de faste et de luxure — les empereurs faisaient joncher les planchers de pétales lors des banquets. Les roses de Pæstum (Italie) fleurissaient deux fois l\'an et alimentaient les marchés de Rome.'},
+   en:{periode:'Antiquity — The Rose of the Gods',ere:'6th millennium BC – 4th c. AD',texte:'The oldest rose fossils date to 35 million years ago. Rose cultivation dates back 5,000 years in China. In ancient Greece, the rose is sacred: Aphrodite stains it red with her blood. The Romans made it a symbol of luxury and indulgence — emperors had floors strewn with petals at banquets. The roses of Paestum (Italy) flowered twice a year and supplied Rome\'s markets.'}},
+  {emoji:'⚔️',fr:{periode:'Moyen Âge — Guerre des Deux Roses',ere:'XIIIe – XVe siècle',texte:'En France, Provins devient capitale mondiale de la rose médicinale, exportant pétales séchés et conserves dans toute l\'Europe. En Angleterre, la guerre civile (1455-1485) oppose la Maison d\'York (rose blanche) à la Maison de Lancastre (rose rouge). La rose est symbole de royauté, de beauté et de secrets — "Sub rosa" (sous la rose) signifie confidentialité. Les jardins monastiques conservent précieusement les premières collections de roses.'},
+   en:{periode:'Middle Ages — Wars of the Roses',ere:'13th – 15th century',texte:'In France, Provins becomes the world capital of medicinal roses, exporting dried petals and preserves across Europe. In England, the civil war (1455-1485) pits the House of York (white rose) against the House of Lancaster (red rose). The rose symbolises royalty, beauty and secrets — "Sub rosa" (under the rose) means confidentiality. Monastic gardens carefully preserve the first rose collections.'}},
+  {emoji:'👑',fr:{periode:'Renaissance — Joséphine et la Malmaison',ere:'XVIe – XIXe siècle',texte:'Les Grandes Découvertes apportent en Europe les roses de Chine et du Bengale, remontantes et colorées, qui révolutionnent la rosaristerie. L\'Impératrice Joséphine réunit à Malmaison la plus grande collection de roses de l\'histoire (plus de 250 variétés), immortalisée par Pierre-Joseph Redouté dans "Les Roses" (1817-1824). La Hollande et la Belgique deviennent capitales mondiales de la création rosiériste. Naissance des premiers hybrides entre roses anciennes et chinoises.'},
+   en:{periode:'Renaissance — Joséphine and Malmaison',ere:'16th – 19th century',texte:'The Age of Discovery brings to Europe the repeat-flowering, colourful roses of China and Bengal, revolutionising rose-breeding. Empress Joséphine assembles at Malmaison history\'s greatest rose collection (over 250 varieties), immortalised by Pierre-Joseph Redouté in "Les Roses" (1817-1824). Holland and Belgium become world capitals of rose creation. First hybrids between old and Chinese roses are born.'}},
+  {emoji:'🌹',fr:{periode:'XIXe siècle — L\'Âge d\'or',ere:'1800 – 1900',texte:'Le XIXe siècle est l\'âge d\'or de la rose. Apparition des Hybrides Remontants, des Rosiers Thé et des Noisettes. Les grandes maisons françaises (Guillot, Moreau-Robert, Verdier, Schwartz) créent des centaines de variétés. En 1867, Guillot père introduit "La France", le premier Hybride de Thé, fondateur de la rose moderne. Les expositions universelles et les concours de roses se multiplient en Europe. Naissent les premières sociétés de roses (Royal National Rose Society, 1876).'},
+   en:{periode:'19th century — The Golden Age',ere:'1800 – 1900',texte:'The 19th century is the golden age of the rose. Hybrid Perpetuals, Tea roses and Noisettes appear. French firms (Guillot, Moreau-Robert, Verdier, Schwartz) create hundreds of varieties. In 1867, Guillot père introduces "La France", the first Hybrid Tea, founding the modern rose. World fairs and rose competitions multiply across Europe. The first rose societies are born (Royal National Rose Society, 1876).'}},
+  {emoji:'✈️',fr:{periode:'XXe siècle — Meilland et la mondialisation',ere:'1900 – 2000',texte:'Francis Meilland crée "Paix" en 1935, la rose la plus vendue au monde. David Austin révolutionne la rosaristerie en combinant la beauté des vieilles roses au repeat-flowering des modernes (Roses Anglaises, 1969). Les multinationales horticoles industrialisent la production de roses coupées : 8 milliards de tiges produites annuellement (dont 70 % en Équateur, Colombie et Kenya). Les roses prennent l\'avion pour les marchés mondiaux.'},
+   en:{periode:'20th century — Meilland and globalisation',ere:'1900 – 2000',texte:'Francis Meilland creates "Peace" in 1935, the world\'s best-selling rose. David Austin revolutionises rose-breeding by combining old rose beauty with modern repeat-flowering (English Roses, 1969). Horticultural multinationals industrialise cut-rose production: 8 billion stems annually (70% from Ecuador, Colombia and Kenya). Roses fly by plane to world markets.'}},
+  {emoji:'🌿',fr:{periode:'XXIe siècle — La Rose durable',ere:'2000 – aujourd\'hui',texte:'Après des décennies où la beauté primait sur la résistance, le mouvement pour des roses sans pesticides et écologiques s\'impose. Les labels ADR (Allemagne), RNRS (Angleterre) et Label rouge récompensent les variétés résistantes aux maladies. Les roses non traitées font leur retour dans les jardins publics et privés. La recherche génomique ouvre de nouvelles perspectives pour créer des roses résistantes sans OGM. Les roses anciennes connaissent une renaissance portée par la passion du patrimoine végétal.'},
+   en:{periode:'21st century — The Sustainable Rose',ere:'2000 – today',texte:'After decades where beauty trumped disease resistance, the movement for pesticide-free, ecological roses prevails. ADR (Germany), RNRS (England) and Red Label awards reward disease-resistant varieties. Untreated roses return to public and private gardens. Genomic research opens new prospects for creating resistant roses without GMOs. Old roses enjoy a renaissance driven by passion for plant heritage.'}}
+];
+
+// ===================== QUIZ =====================
+const QUIZ=[
+  {q:{fr:'Quel pays produit environ 70% de l\'essence de rose mondiale ?',en:'Which country produces approximately 70% of the world\'s rose essential oil?'},a:{fr:['Bulgarie','France','Maroc','Turquie'],en:['Bulgaria','France','Morocco','Turkey']},c:0},
+  {q:{fr:'En quelle année la rose "Paix" (Mme Meilland) a-t-elle été créée ?',en:'In what year was the "Peace" rose (Mme Meilland) created?'},a:{fr:['1935','1945','1954','1928'],en:['1935','1945','1954','1928']},c:0},
+  {q:{fr:'Qu\'est-ce que la "Guerre des Deux Roses" ?',en:'What was the "Wars of the Roses"?'},a:{fr:['Une guerre civile entre York (rose blanche) et Lancastre (rose rouge)','Une querelle entre rosiéristes français au XIXe siècle','Un conflit commercial sur les exportations de roses','Un débat sur la classification des hybrides de thé'],en:['A civil war between York (white rose) and Lancaster (red rose)','A quarrel between French rosarians in the 19th century','A commercial conflict over rose exports','A debate on Hybrid Tea classification']},c:0},
+  {q:{fr:'Quelle rosière a créé les "Roses anglaises" qui combinent beauté ancienne et remontance ?',en:'Which rosarian created the "English Roses" combining old beauty with repeat-flowering?'},a:{fr:['David Austin','Francis Meilland','Reimer Kordes','Graham Stuart Thomas'],en:['David Austin','Francis Meilland','Reimer Kordes','Graham Stuart Thomas']},c:0},
+  {q:{fr:'La fleur "Iceberg" (Fée des Neiges) a été créée dans quel pays ?',en:'In which country was the "Iceberg" rose (Schneewittchen) created?'},a:{fr:['Allemagne','Angleterre','France','États-Unis'],en:['Germany','England','France','United States']},c:0},
+  {q:{fr:'Quelle impératrice française est connue pour avoir réuni la plus grande collection de roses de l\'histoire ?',en:'Which French empress is known for assembling history\'s greatest rose collection?'},a:{fr:['Joséphine (à Malmaison)','Marie-Antoinette (à Versailles)','Eugénie (à Saint-Cloud)','Marie-Louise (à Schönbrunn)'],en:['Joséphine (at Malmaison)','Marie-Antoinette (at Versailles)','Eugénie (at Saint-Cloud)','Marie-Louise (at Schönbrunn)']},c:0},
+  {q:{fr:'Quel rosier ancien est surnommé "Rose des apothicaires" ?',en:'Which old rose is nicknamed the "Apothecary\'s Rose"?'},a:{fr:['Rosa gallica officinalis','Rosa damascena','Rosa centifolia','Rosa alba maxima'],en:['Rosa gallica officinalis','Rosa damascena','Rosa centifolia','Rosa alba maxima']},c:0},
+  {q:{fr:'La "Roseraie du Val-de-Marne" à L\'Haÿ-les-Roses est la plus ancienne de France. En quelle année a-t-elle été créée ?',en:'The "Roseraie du Val-de-Marne" at L\'Haÿ-les-Roses is France\'s oldest. In what year was it created?'},a:{fr:['1894','1905','1872','1920'],en:['1894','1905','1872','1920']},c:0},
+  {q:{fr:'Quelle rose est célèbre pour être pratiquement "sans épines" ?',en:'Which rose is famous for being virtually "thornless"?'},a:{fr:['Zéphirine Drouhin','The Fairy','Iceberg','Reine des Violettes'],en:['Zéphirine Drouhin','The Fairy','Iceberg','Reine des Violettes']},c:0},
+  {q:{fr:'La "Double Delight" est célèbre pour ses fleurs bicolores. Quelle association de couleurs la caractérise ?',en:'"Double Delight" is famous for its bicolour flowers. What colour combination characterises it?'},a:{fr:['Blanc crème bordé de rouge-cramoisi','Jaune bordé de rose','Rose avec cœur blanc','Rouge striée de blanc'],en:['Cream-white edged with red-crimson','Yellow edged with pink','Pink with white heart','Red striped with white']},c:0}
+];
+
+// ===================== MES APPS =====================
+const MES_APPS=[
+  {id:'6770566450',n:'Amér. Nord GQ',e:'🌎'},{id:'6770458593',n:'Europe GQ',e:'🌍'},{id:'6770453028',n:'France GQ',e:'🗼'},{id:'6770848617',n:'Moyen Orient GQ',e:'🕌'},{id:'6770302783',n:'Architectes',e:'🏛️'},{id:'6770857576',n:'Asie GQ',e:'🌏'},{id:'6770826067',n:'Europe HUE GQ',e:'🌍'},{id:'6770836826',n:'Afrique GQ',e:'🌍'},{id:'6770580053',n:'Amér. Sud GQ',e:'🌎'},{id:'6764087562',n:'Aéroports',e:'✈️'},{id:'6763857843',n:'Gratte-Ciels',e:'🏙️'},{id:'6763569148',n:'Nobels Paix',e:'🕊️'},{id:'6767273597',n:'Machines Lég.',e:'⚙️'},{id:'6768320574',n:'Légion Honneur',e:'🎖️'},{id:'6769310796',n:'App Solitaire',e:'🃏'},{id:'6768068634',n:'Peintres',e:'🖼️'},{id:'6767810270',n:'Îles du Monde',e:'🏝️'},{id:'6768003416',n:'Explorateurs',e:'⛵'},{id:'6767492967',n:'Institutions',e:'🏛️'},{id:'6767135193',n:'Auteurs BD',e:'📚'},{id:'6766261703',n:'Micro-Info',e:'💾'},{id:'6766260978',n:'Histoire Info',e:'🖥️'},{id:'6761993002',n:'Comédie Fr.',e:'🎭'},{id:'6761769529',n:'Institut Fr.',e:'🏛️'},{id:'6761335268',n:'Panthéon',e:'🏛️'},{id:'6761374601',n:'Maréchaux',e:'⚔️'},{id:'6761361079',n:'Assemblée',e:'🏛️'},{id:'6761363063',n:'Sénat',e:'🏛️'},{id:'6761324444',n:'Présidents FR',e:'🗼'},{id:'6761322546',n:'Rois de France',e:'👑'},{id:'6761334922',n:'Académie Fr.',e:'📚'},{id:'6761709149',n:'Saint-Denis',e:'⛪'},{id:'6761685637',n:'Arbres France',e:'🌳'},{id:'6761656628',n:'Compositeurs',e:'🎼'},{id:'6761293938',n:'Scènes Paris',e:'🎪'},{id:'6760751055',n:'Cimetières',e:'🕯️'},{id:'6760890465',n:'Musées Paris',e:'🖼️'},{id:'6760929391',n:'Théâtres Paris',e:'🎭'},{id:'6762098486',n:'Familles Royales',e:'👑'},{id:'6762263227',n:'Leaders EU',e:'🏛️'},{id:'6762346365',n:'Pays UE',e:'🇪🇺'},{id:'6762256169',n:'Présidents US',e:'🦅'},{id:'6762370541',n:'États-Unis',e:'🗽'},{id:'6762522136',n:'Dynasties Chine',e:'🐉'},{id:'6762452564',n:'Dynasties Russie',e:'🦅'},{id:'6762542395',n:'Conquêtes',e:'⚖️'},{id:'6762091681',n:'Bataille Navale',e:'⚓'},{id:'6762076518',n:'Dames',e:'⬛'},{id:'6762077646',n:'Flip Board',e:'🟫'},{id:'6762558969',n:'ColorCode',e:'🎨'},{id:'6762552826',n:'Lexigo',e:'🔤'},{id:'6769653710',n:'Légendes Pop',e:'🎵'},{id:'6768574161',n:'Tuiles Num.',e:'🀱'},{id:'6762006105',n:'Iconic Covers',e:'📰'},{id:'6763507194',n:'Hotels RoofTop',e:'🏨'},{id:'6762618424',n:'Ponts du Monde',e:'🌉'},{id:'6763076110',n:'Paquebots',e:'🚢'},{id:'6763069304',n:'Avions Légende',e:'✈️'},{id:'6763071567',n:'Voitures Légende',e:'🏎️'},{id:'6762632868',n:'Trains',e:'🚂'},{id:'6762823383',n:'Châteaux Loire',e:'🏰'},{id:'6762598304',n:'Mers & Océans',e:'🌊'},{id:'6762594201',n:'Détroits',e:'🗺️'},{id:'6760617965',n:'MesRestaurants',e:'🍽️'},{id:'6760126279',n:'Cave Manager',e:'🍷'},{id:'6759219383',n:'FreshFood',e:'🧊'},{id:'1475884625',n:'Toi ou Moi',e:'💕'},{id:'1483084001',n:'Belote Calc',e:'🃏'},{id:'1481989301',n:'Tarots Calc',e:'🔮'}
+];
+
+// ===================== STATE =====================
+let lang='fr',currentClasse='Toutes',currentSearch='',currentTab='list';
+let quizIdx=0,quizScore=0,quizAnswered=false;
+let mapInitialized=false,leafletMap=null;
+
+// ===================== LANG =====================
+function toggleLang(){
+  lang=lang==='fr'?'en':'fr';
+  document.querySelector('.lang-btn').textContent=lang==='fr'?'🇬🇧':'🇫🇷';
+  document.getElementById('appTitleEl').textContent=lang==='fr'?'🌹 Rosiers du Monde':'🌹 Roses of the World';
+  document.getElementById('searchInput').placeholder=lang==='fr'?'Rechercher un rosier...':'Search a rose...';
+  buildChips();filterCards();
+  if(currentTab==='rank') renderRank();
+  if(currentTab==='roseraies') renderRoseraies();
+  if(currentTab==='histoire') renderHistoire();
+  if(currentTab==='quiz') renderQuiz();
+}
+
+// ===================== TABS =====================
+function switchTab(tab,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  currentTab=tab;
+  const map2={list:'listView',rank:'rankView',map:'mapView',roseraies:'roseraiesView',histoire:'histoireView',quiz:'quizView',apps:'appsView'};
+  ['listView','rankView','mapView','roseraiesView','histoireView','quizView','appsView'].forEach(function(v){
+    var e2=document.getElementById(v);
+    if(v===map2[tab]){
+      if(v==='listView'||v==='mapView'){e2.style.display='flex';e2.style.flexDirection='column';}
+      else e2.classList.remove('hidden');
+    } else {
+      if(v==='listView'||v==='mapView') e2.style.display='none';
+      else e2.classList.add('hidden');
+    }
+  });
+  if(tab==='rank') renderRank();
+  if(tab==='map') initMap();
+  if(tab==='roseraies') renderRoseraies();
+  if(tab==='histoire') renderHistoire();
+  if(tab==='quiz') renderQuiz();
+  if(tab==='apps') renderApps();
+}
+
+// ===================== LISTE / FILTRES =====================
+var CLASSES=['Toutes','Roses anciennes','Roses anglaises','Rosiers Bourbon','Rosiers de Noisette','Rosiers de Portland','Rosiers floribunda','Rosiers miniatures','Rosiers mousseux','Rosiers polyantha','Rosiers thé','Hybrides de thé','Hybrides remontants'];
+
+function buildChips(){
+  document.getElementById('chipsContainer').innerHTML=CLASSES.map(function(c){
+    return '<button class="chip'+(c===currentClasse?' active':'')
+      +'" onclick="selectClasse(\''+c.replace(/'/g,"\\'")+'\')">'
+      +(lang==='fr'?c:c)+'</button>';
+  }).join('');
+}
+
+function selectClasse(c){
+  currentClasse=c;
+  buildChips();filterCards();
+}
+
+function onSearch(v){
+  currentSearch=v;
+  var btn=document.getElementById('searchClear');
+  btn.style.display=v?'flex':'none';
+  filterCards();
+}
+function clearSearch(){
+  document.getElementById('searchInput').value='';
+  currentSearch='';
+  document.getElementById('searchClear').style.display='none';
+  filterCards();
+}
+
+function filterCards(){
+  var q=currentSearch.toLowerCase();
+  var data=ROSIERS.filter(function(r){
+    var d=r[lang];
+    var matchClasse=currentClasse==='Toutes'||r.classe===currentClasse;
+    var matchSearch=!q||d.n.toLowerCase().includes(q)||d.o.toLowerCase().includes(q)||r.classe.toLowerCase().includes(q)||r.couleur.toLowerCase().includes(q);
+    return matchClasse&&matchSearch;
+  });
+  var html='<div class="cards">';
+  data.forEach(function(r){
+    var d=r[lang];
+    html+='<div class="card" onclick="openDetail('+r.id+')">'
+      +'<div class="rose-img-wrap" id="cimg'+r.id+'">'+(r.wt?'<img class="rose-img loading" alt="">':'<span style="font-size:28px">'+r.e+'</span>')+'</div>'
+      +'<div class="card-info">'
+      +'<div class="card-name">'+d.n+'</div>'
+      +'<div class="card-origin">'+d.o+' · '+r.classe+'</div>'
+      +'<div class="parfum-bar"><div class="parfum-fill" style="width:'+r.parfum+'%"></div></div>'
+      +'<div class="card-badge">'+r.couleur+' · '+r.floraison+'</div>'
+      +'</div></div>';
+  });
+  if(!data.length) html+='<p style="color:var(--muted);font-style:italic;padding:20px;text-align:center">'+(lang==='fr'?'Aucun résultat':'No results')+'</p>';
+  html+='</div>';
+  document.getElementById('cardsContainer').innerHTML=html;
+  // Charger les thumbs pour chaque card
+  data.forEach(function(r){
+    var el2=document.getElementById('cimg'+r.id); if(el2&&r.wt){var img2=el2.querySelector('img');if(!img2){img2=document.createElement('img');img2.className='rose-img loading';img2.alt=r[lang].n;el2.innerHTML='';el2.appendChild(img2);}loadImg(r,img2);}
+  });
+}
+
+// ===================== DETAIL ROSIER =====================
+function openDetail(id){
+  var r=ROSIERS.find(function(x){return x.id===id;});
+  if(!r) return;
+  var d=r[lang];
+  document.getElementById('detailTitle').textContent=r.e+' '+d.n;
+  var imgHtml='<div class="detail-img-container"><span style="font-size:80px">'+r.e+'</span></div>';
+  if(r.wt){
+    imgHtml='<div class="detail-img-container" id="dimg'+r.id+'"><span style="font-size:80px">'+r.e+'</span></div>';
+  }
+  document.getElementById('detailBody').innerHTML=
+    imgHtml
+    +'<div class="detail-content">'
+    +'<div class="detail-meta">'
+    +'<div class="meta-tag">🌿 <span>'+r.classe+'</span></div>'
+    +'<div class="meta-tag">🎨 <span>'+r.couleur+'</span></div>'
+    +'<div class="meta-tag">📅 <span>'+r.floraison+'</span></div>'
+    +'<div class="meta-tag">📍 <span>'+d.o+'</span></div>'
+    +'</div>'
+    +'<div class="profil-box">'
+    +profilRow((lang==='fr'?'Parfum':'Fragrance'),r.parfum,'fill-parfum')
+    +profilRow((lang==='fr'?'Floraison':'Flowering'),r.floraison_s,'fill-floraison')
+    +profilRow((lang==='fr'?'Rusticité':'Hardiness'),r.rusticite,'fill-rusticite')
+    +profilRow((lang==='fr'?'Beauté':'Beauty'),r.beaute,'fill-beaute')
+    +profilRow((lang==='fr'?'Rareté':'Rarity'),r.rarete,'fill-rarete')
+    +'</div>'
+    +'<div class="detail-section"><h3>'+(lang==='fr'?'Description':'Description')+'</h3><p>'+d.d+'</p></div>'
+    +(d.anecdote?'<div class="detail-section"><h3>'+(lang==='fr'?'Le saviez-vous ?':'Did you know?')+'</h3><p style="font-style:italic;color:var(--gold2)">🌹 '+d.anecdote+'</p></div>':'')
+    +(d.conseil?'<div class="detail-section"><h3>'+(lang==='fr'?'Conseil de culture':'Growing tip')+'</h3><div class="conseil-box" style="background:var(--bg3);border-left:3px solid var(--gold);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;color:var(--text);font-style:italic">🌿 '+d.conseil+'</div></div>':'')
+    +'</div>';
+  var dv=document.getElementById('detailView');
+  dv.style.display='flex';dv.style.flexDirection='column';
+  var del=document.getElementById('dimg'+r.id); if(del&&r.wt){var img=document.createElement('img');img.className='rose-img loading';img.alt=r[lang].n;del.innerHTML='';del.appendChild(img);loadImg(r,img);}
+}
+
+function profilRow(label,val,cls){
+  return '<div class="profil-row">'
+    +'<div class="profil-label">'+label+'</div>'
+    +'<div class="profil-bar"><div class="profil-fill '+cls+'" style="width:'+val+'%"></div></div>'
+    +'<div class="profil-value">'+val+'</div>'
+    +'</div>';
+}
+
+// ===================== IMAGE =====================
+const imgCache={};
+
+function applyImg(el,src){
+  if(!el||!document.body.contains(el)) return;
+  el.src=src; el.classList.remove('loading');
+}
+
+function setFallback(el,emoji){
+  if(!el||!document.body.contains(el)) return;
+  var wrap=el.parentNode;
+  if(wrap){wrap.innerHTML='<span style="font-size:28px">'+emoji+'</span>';}
+}
+
+function loadImg(c,el){
+  if(!c.wt){setFallback(el,c.e||'🌹');return;}
+  if(imgCache[c.id]){applyImg(el,imgCache[c.id]);return;}
+  if(typeof CapacitorHttp!=='undefined'){
+    CapacitorHttp.get({url:c.wt,responseType:'arraybuffer'}).then(function(r){
+      var b64='data:image/jpeg;base64,'+r.data;
+      imgCache[c.id]=b64; applyImg(el,b64);
+    }).catch(function(){setFallback(el,c.e||'🌹');});
+  } else {
+    var img=new Image(); img.crossOrigin='anonymous';
+    img.onload=function(){applyImg(el,c.wt);imgCache[c.id]=c.wt;};
+    img.onerror=function(){setFallback(el,c.e||'🌹');};
+    img.src=c.wt;
+  }
+}
+
+function closeDetail(){document.getElementById('detailView').style.display='none';}
+
+// ===================== CLASSEMENT =====================
+function renderRank(){
+  var sorted=ROSIERS.slice().sort(function(a,b){return (b.parfum+b.beaute+b.floraison_s)-(a.parfum+a.beaute+a.floraison_s);});
+  document.getElementById('rankList').innerHTML=
+    '<p style="font-size:12px;color:var(--muted);font-style:italic;padding:4px 4px 12px">'+(lang==='fr'?'Classement par score global (parfum + beauté + floraison)':'Ranking by overall score (fragrance + beauty + flowering)')+'</p>'
+    +sorted.map(function(r,i){
+      var d=r[lang];
+      var score=r.parfum+r.beaute+r.floraison_s;
+      return '<div class="rank-item" onclick="openDetail('+r.id+')">'
+        +'<div class="rank-num'+(i<3?' top3':'')+'">'+( i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1))+'</div>'
+        +'<div class="rank-emoji">'+r.e+'</div>'
+        +'<div class="rank-info"><div class="rank-name">'+d.n+'</div><div class="rank-region">'+r.classe+'</div></div>'
+        +'<div class="rank-bar-wrap"><div class="rank-bar"><div class="rank-fill" style="width:'+(score/3)+'%"></div></div>'
+        +'<div class="rank-score">'+score+'</div></div>'
+        +'</div>';
+    }).join('');
+}
+
+// ===================== CARTE =====================
+function initMap(){
+  if(mapInitialized) return;
+  mapInitialized=true;
+  leafletMap=L.map('map',{zoomControl:true,attributionControl:false}).setView([48,12],3);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(leafletMap);
+  ROSIERS.forEach(function(r){
+    var d=r[lang];
+    L.marker([r.lat,r.lng],{icon:L.divIcon({html:'<div style="font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))">'+r.e+'</div>',className:'',iconSize:[28,28],iconAnchor:[14,14]})})
+      .addTo(leafletMap)
+      .bindPopup('<div class="popup-name">'+r.e+' '+d.n+'</div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">'+d.o+'</div><div style="font-size:11px;color:var(--muted)">'+r.classe+'</div>'
+        +'<button class="popup-btn" onclick="openDetail('+r.id+')">'+(lang==='fr'?'Voir la fiche':'View details')+'</button>');
+  });
+  ROSERAIES.forEach(function(rs){
+    var d=rs[lang];
+    L.marker([rs.lat,rs.lng],{icon:L.divIcon({html:'<div style="font-size:22px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))">'+rs.emoji+'</div>',className:'',iconSize:[28,28],iconAnchor:[14,14]})})
+      .addTo(leafletMap)
+      .bindPopup('<div class="popup-name">'+rs.emoji+' '+d.n+'</div><div style="font-size:11px;color:var(--muted);margin-bottom:4px">'+d.pays+'</div>'
+        +'<button class="popup-btn" onclick="openRoseraie(\''+rs.id+'\')">'+d.n+'</button>');
+  });
+  setTimeout(function(){leafletMap.invalidateSize();},100);
+}
+
+// ===================== ROSERAIES =====================
+function renderRoseraies(){
+  document.getElementById('roseraiesList').innerHTML=
+    '<div style="padding:12px 12px 4px"><p style="font-size:12px;color:var(--muted);font-style:italic;padding:0 4px 10px">'
+    +(lang==='fr'?'Les plus belles roseraies du monde':'The world\'s finest rose gardens')+'</p></div>'
+    +ROSERAIES.map(function(rs){
+      var d=rs[lang];
+      return '<div class="roseraie-card" onclick="openRoseraie(\''+rs.id+'\')"><div class="roseraie-card-header">'
+        +'<div class="roseraie-emoji">'+rs.emoji+'</div>'
+        +'<div><div class="roseraie-title">'+d.n+'</div><div class="roseraie-pays">'+d.pays+'</div></div>'
+        +'</div>'
+        +'<div class="roseraie-meta">'
+        +'<div>📅 <span>'+d.annee+'</span></div>'
+        +'<div>🌹 <span>'+d.roses+'</span></div>'
+        +'<div>⭐ <span>'+d.specialite.substring(0,28)+(d.specialite.length>28?'…':'')+'</span></div>'
+        +'</div>'
+        +'<p class="roseraie-desc">'+d.desc.substring(0,110)+'…</p>'
+        +'</div>';
+    }).join('');
+}
+
+function openRoseraie(id){
+  var rs=ROSERAIES.find(function(x){return x.id===id;});
+  if(!rs) return;
+  var d=rs[lang];
+  document.getElementById('roseraieDetailTitle').textContent=rs.emoji+' '+d.n;
+  document.getElementById('roseraieDetailBody').innerHTML=
+    '<div class="roseraie-section"><p style="font-size:14px;color:var(--text);line-height:1.7">'+d.desc+'</p></div>'
+    +'<div class="roseraie-section"><h3>'+(lang==='fr'?'Informations pratiques':'Practical information')+'</h3>'
+    +'<div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--text)">'
+    +'<div>📅 <span style="color:var(--muted)">'+(lang==='fr'?'Fondée en':'Founded')+'</span> <span style="color:var(--gold)">'+d.annee+'</span></div>'
+    +'<div>🌹 <span style="color:var(--muted)">'+(lang==='fr'?'Rosiers':'Roses')+'</span> <span style="color:var(--gold)">'+d.roses+'</span></div>'
+    +'<div>⭐ <span style="color:var(--muted)">'+(lang==='fr'?'Spécialité':'Speciality')+'</span> <span style="color:var(--cream)">'+d.specialite+'</span></div>'
+    +'<div>🕐 <span style="color:var(--muted)">'+(lang==='fr'?'Horaires':'Hours')+'</span> <span style="color:var(--cream)">'+d.horaires+'</span></div>'
+    +'<div>📍 <span style="color:var(--muted)">'+(lang==='fr'?'Accès':'Access')+'</span> <span style="color:var(--cream)">'+d.acces+'</span></div>'
+    +'</div></div>'
+    +'<div class="roseraie-section"><h3>'+(lang==='fr'?'Roses emblématiques':'Signature roses')+'</h3>'
+    +rs.roses_phare.map(function(rn){
+      var found=ROSIERS.find(function(x){return x.fr.n===rn||x.en.n===rn;});
+      if(found) return '<div class="rose-recommandee" onclick="openDetail('+found.id+')" style="cursor:pointer">'+found.e+' '+found[lang].n+' <span style="color:var(--muted);font-size:11px">→ voir la fiche</span></div>';
+      return '<div class="rose-recommandee">🌹 '+rn+'</div>';
+    }).join('')
+    +'</div>';
+  var rv=document.getElementById('roseraieDetail');
+  rv.style.display='flex';rv.style.flexDirection='column';
+}
+function closeRoseraie(){document.getElementById('roseraieDetail').style.display='none';}
+
+// ===================== HISTOIRE =====================
+function renderHistoire(){
+  document.getElementById('histoireContainer').innerHTML=
+    '<p style="font-size:12px;color:var(--muted);font-style:italic;padding:0 4px 12px">'
+    +(lang==='fr'?'De l\'Antiquité à nos jours, la rose a façonné les civilisations.':'From Antiquity to today, the rose has shaped civilisations.')+'</p>'
+    +HISTOIRE.map(function(h){
+      var d=h[lang];
+      return '<div class="histoire-card"><div class="histoire-card-header">'
+        +'<div class="histoire-emoji">'+h.emoji+'</div>'
+        +'<div><div class="histoire-period">'+d.periode+'</div><div class="histoire-era">'+d.ere+'</div></div>'
+        +'</div><p class="histoire-text">'+d.texte+'</p></div>';
+    }).join('');
+}
+
+// ===================== QUIZ =====================
+function renderQuiz(){
+  var cont=document.getElementById('quizContainer');
+  if(quizIdx>=QUIZ.length){
+    cont.innerHTML='<div class="quiz-score-bar"><div class="quiz-score-num">'+quizScore+'/'+QUIZ.length+'</div>'
+      +'<div class="quiz-score-label">'+(lang==='fr'?'Score final · Bravo !':'Final score · Well done!')+'</div></div>'
+      +'<button class="quiz-reset" onclick="resetQuiz()">'+(lang==='fr'?'🔄 Recommencer':'🔄 Play again')+'</button>';
+    return;
+  }
+  var q=QUIZ[quizIdx];
+  cont.innerHTML='<div class="quiz-score-bar"><div class="quiz-score-num">'+(quizIdx+1)+'/'+QUIZ.length+'</div>'
+    +'<div class="quiz-score-label">'+(lang==='fr'?'Question · Score : '+quizScore:'Question · Score: '+quizScore)+'</div></div>'
+    +'<div class="quiz-question"><div class="quiz-q-text">'+q.q[lang]+'</div>'
+    +'<div class="quiz-answers">'+q.a[lang].map(function(a,i){return '<button class="quiz-answer" onclick="answerQuiz('+i+',this)">'+a+'</button>';}).join('')+'</div>'
+    +'<button class="quiz-next" id="quizNext" onclick="nextQuestion()">'+(lang==='fr'?'Question suivante ➔':'Next question ➔')+'</button></div>';
+}
+function answerQuiz(idx,el){
+  if(quizAnswered) return;
+  quizAnswered=true;
+  var q=QUIZ[quizIdx];
+  document.querySelectorAll('.quiz-answer').forEach(function(b,i){
+    b.classList.add('revealed');
+    if(i===q.c) b.classList.add('correct');
+    else if(i===idx) b.classList.add('wrong');
+  });
+  if(idx===q.c) quizScore++;
+  document.getElementById('quizNext').style.display='block';
+}
+function nextQuestion(){quizIdx++;quizAnswered=false;renderQuiz();}
+function resetQuiz(){quizIdx=0;quizScore=0;quizAnswered=false;renderQuiz();}
+
+// ===================== APPS =====================
+function renderApps(){
+  document.getElementById('appsList').innerHTML=
+    '<div class="apps-section-title">🌹 Rosiers du Monde</div>'
+    +'<div style="padding:10px 16px 14px;font-size:13px;color:var(--muted);font-style:italic">'
+    +(lang==='fr'?'Découvrez les autres applications de Michel Garlandat :':'Discover other apps by Michel Garlandat:')
+    +'</div><div class="apps-grid">'
+    +MES_APPS.map(function(a){
+      return '<div class="app-item" onclick="openApp(\''+a.id+'\')"><div class="app-icon" id="appicon-'+a.id+'"><span>'+a.e+'</span></div><div class="app-name">'+a.n+'</div></div>';
+    }).join('')+'</div>'
+    +'<div style="text-align:center;padding:16px 16px 8px">'
+    +'<img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/fr-fr" class="badge-dl" alt="Download on the App Store"/>'
+    +'</div>';
+  MES_APPS.forEach(function(a){
+    var cb='itcb'+a.id;
+    window[cb]=function(d){
+      var w=document.getElementById('appicon-'+a.id);
+      if(!w) return;
+      var img=document.createElement('img');
+      img.src=d.results[0].artworkUrl60;
+      w.innerHTML='';w.appendChild(img);
+    };
+    var s=document.createElement('script');
+    s.src='https://itunes.apple.com/lookup?id='+a.id+'&callback='+cb;
+    document.body.appendChild(s);
+  });
+}
+function openApp(id){window.open('https://apps.apple.com/app/id'+id,'_system');}
+
+// ===================== INIT =====================
+window.openDetail=openDetail;
+window.openRoseraie=openRoseraie;
+buildChips();
+filterCards();
+</script>
+</body>
+</html>
